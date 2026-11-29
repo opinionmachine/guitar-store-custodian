@@ -21,7 +21,8 @@ else
 {
     <p>
         One call does it. Custodian blanks the customer's name, email and address on every order and keeps the rows, because
-        the shop still has to know what it sold. It also destroys the customer's encryption key, so the ciphertext sitting in
+        the shop still has to know what it sold. From then on the orders no longer open for anyone through Custodian: there
+        is no person left to process them for. It also destroys the customer's encryption key, so the ciphertext sitting in
         every backup ever taken can never be read again.
     </p>
 
@@ -63,7 +64,10 @@ else
             </ul>
             <p class="mb-0">Tombstone <code>@Convert.ToHexString(receipt.TombstoneHash.Span)</code></p>
         </div>
-        <p>Now look at the <a href="/orders">orders</a> as Sam, and at what the DBA sees underneath them.</p>
+        <p>
+            Now look at the <a href="/orders">orders</a> as Sam: this customer's order is gone from the grid. Underneath,
+            the DBA still sees the row, with its total and <code>NULL</code> where the person used to be.
+        </p>
     }
 }
 
