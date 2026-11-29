@@ -1,7 +1,62 @@
-﻿@page "/"
+@page "/"
+@inject StoreDb Db
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Inventory</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>On the wall</h1>
 
-Welcome to your new app.
+<p>
+    Guitars are not personal data, so this page works whether or not anyone is signed in.
+    Custodian has nothing to say about this table.
+</p>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Make</th>
+            <th>Model</th>
+            <th>Year</th>
+            <th class="text-end">Price</th>
+            <th class="text-end">In stock</th>
+            @if (_sales)
+            {
+                <th></th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var guitar in _guitars)
+        {
+            <tr>
+                <td>@guitar.Make</td>
+                <td>@guitar.Model</td>
+                <td>@guitar.Year</td>
+                <td class="text-end">€@guitar.Price.ToString("N0", CultureInfo.InvariantCulture)</td>
+                <td class="text-end">@guitar.InStock</td>
+                @if (_sales)
+                {
+                    <td>
+                        @if (guitar.InStock > 0)
+                        {
+                            <a href="/orders?guitar=@guitar.Id">Sell</a>
+                        }
+                    </td>
+                }
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [CascadingParameter]
+    public HttpContext? Http { get; set; }
+
+    private List<Guitar> _guitars = [];
+    private bool _sales;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sales = StaffSignIn.Current(Http?.User)?.Role == Roles.Sales;
+        _guitars = await Db.Guitars.AsNoTracking().OrderBy(g => g.Make).ThenBy(g => g.Model).ToListAsync();
+    }
+}

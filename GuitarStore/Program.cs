@@ -21,6 +21,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     await DevelopmentDatabase.CreateSchemaAsync(ConnectionString("Owner"), keyDirectory, CancellationToken.None);
+    await DevelopmentDatabase.SeedAsync(app.Services, CancellationToken.None);
 }
 else
 {
