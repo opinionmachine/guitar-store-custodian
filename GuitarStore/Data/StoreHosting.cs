@@ -32,6 +32,7 @@ public static class StoreHosting
         services.AddDbContext<StoreDb>((sp, db) => db.UseNpgsql().UseCustodian(sp));
 
         services.AddScoped<OrderDesk>();
+        services.AddScoped<UnderTheHood>();
 
         return services;
     }

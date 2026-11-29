@@ -1,9 +1,9 @@
 @page "/orders"
 @using System.ComponentModel.DataAnnotations
-@using Custodian
 @inject OrderDesk Desk
 @inject StoreDb Db
 @inject NavigationManager Navigation
+@inject UnderTheHood Hood
 
 <PageTitle>Orders</PageTitle>
 
@@ -116,6 +116,41 @@ else
     </EditForm>
 }
 
+<h2 class="mt-5">Under the hood</h2>
+
+<p>Two looks at the same table from outside Custodian.</p>
+
+<p>
+    A plain <code>app_reader</code> connection with no session context sees <strong>@_plainCount rows</strong>.
+    The row-level-security policy Custodian installed wants a tenant on the session, and a connection Custodian did not open has none.
+</p>
+
+@if (_raw is not null)
+{
+    <p>What the DBA sees (<code>postgres</code> superuser, which bypasses row-level security):</p>
+    <table class="table table-sm font-monospace small">
+        <thead>
+            <tr>
+                @foreach (var column in _raw.Columns)
+                {
+                    <th>@column</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _raw.Rows)
+            {
+                <tr>
+                    @foreach (var cell in row)
+                    {
+                        <td>@cell</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
 @code {
     [CascadingParameter]
     public HttpContext? Http { get; set; }
@@ -134,6 +169,8 @@ else
     private List<Guitar> _inStock = [];
     private string? _refusal;
     private string? _error;
+    private long _plainCount;
+    private RawTable? _raw;
 
     protected override async Task OnInitializedAsync()
     {
@@ -155,10 +192,13 @@ else
                 ? await Desk.ListForAnalyticsAsync(CancellationToken.None)
                 : await Desk.ListAsync(CancellationToken.None);
         }
-        catch (Exception e) when (Refusal(e) is { } refused)
+        catch (Exception e) when (Refusals.Find(e) is { } refused)
         {
             _refusal = refused.Message;
         }
+
+        _plainCount = await Hood.CountAsPlainReaderAsync(CancellationToken.None);
+        _raw = await Hood.RawOrdersAsync(CancellationToken.None);
     }
 
     private async Task FindAsync()
@@ -180,22 +220,8 @@ else
         }
         catch (InvalidOperationException e)
         {
-            _error = Refusal(e) is { } refused ? $"Custodian refused: {refused.Message}" : e.Message;
+            _error = Refusals.Find(e) is { } refused ? $"Custodian refused: {refused.Message}" : e.Message;
         }
-    }
-
-    /// <summary>Custodian's two ways of saying no, wherever they sit in the exception chain.</summary>
-    private static Exception? Refusal(Exception? e)
-    {
-        for (; e is not null; e = e.InnerException)
-        {
-            if (e is PurposeViolationException or ProcessingContextMissingException)
-            {
-                return e;
-            }
-        }
-
-        return null;
     }
 
     public sealed class NewOrderForm
