@@ -31,6 +31,8 @@ public static class StoreHosting
         // Plain EF Core with the Npgsql provider; UseCustodian adds the enforcement.
         services.AddDbContext<StoreDb>((sp, db) => db.UseNpgsql().UseCustodian(sp));
 
+        services.AddScoped<OrderDesk>();
+
         return services;
     }
 }

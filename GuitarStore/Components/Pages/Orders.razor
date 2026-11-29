@@ -1,0 +1,215 @@
+@page "/orders"
+@using System.ComponentModel.DataAnnotations
+@using Custodian
+@inject OrderDesk Desk
+@inject StoreDb Db
+@inject NavigationManager Navigation
+
+<PageTitle>Orders</PageTitle>
+
+<h1>Orders</h1>
+
+@if (_me is null)
+{
+    <p>Nobody is signed in. <a href="/signin">Sign in</a> as one of the staff to see what each of them gets.</p>
+}
+else
+{
+    <p>
+        You are <strong>@_me.Name</strong>, in <strong>@_me.Role</strong>. This page runs the same query for everyone;
+        what comes back is Custodian's decision.
+    </p>
+}
+
+@if (_refusal is not null)
+{
+    <div class="alert alert-warning"><strong>Custodian refused:</strong> @_refusal</div>
+}
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+@if (_rows is not null)
+{
+    @if (_me?.Role == Roles.Sales)
+    {
+        <form method="post" @formname="find" @onsubmit="FindAsync" class="row g-2 align-items-end mb-3">
+            <AntiforgeryToken />
+            <div class="col-auto">
+                <label class="form-label" for="find-email">Find by email</label>
+                <input class="form-control" id="find-email" name="FindEmail" value="@FindEmail" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-secondary">Find</button>
+                @if (!string.IsNullOrWhiteSpace(FindEmail))
+                {
+                    <a class="btn btn-link" href="/orders">Show all</a>
+                }
+            </div>
+        </form>
+    }
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Guitar</th>
+                <th class="text-end">Total</th>
+                <th>Placed</th>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Ships to</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.Guitar</td>
+                    <td class="text-end">€@row.Total.ToString("N0", CultureInfo.InvariantCulture)</td>
+                    <td>@row.PlacedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                    <td>@(row.CustomerName ?? "—")</td>
+                    <td>@(row.Email ?? "—")</td>
+                    <td>@(row.ShippingAddress ?? "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_me?.Role == Roles.PrivacyOfficer)
+{
+    <p>Pat's job is on the <a href="/forget">forget a customer</a> page.</p>
+}
+
+@if (_me?.Role == Roles.Sales)
+{
+    <h2>New order</h2>
+    <EditForm Model="Place" FormName="place" OnValidSubmit="PlaceAsync" class="row g-3">
+        <DataAnnotationsValidator />
+        <div class="col-md-6">
+            <label class="form-label" for="guitar">Guitar</label>
+            <InputSelect class="form-select" id="guitar" @bind-Value="Place!.GuitarId">
+                @foreach (var guitar in _inStock)
+                {
+                    <option value="@guitar.Id">@guitar.Make @guitar.Model (€@guitar.Price.ToString("N0", CultureInfo.InvariantCulture))</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="name">Customer name</label>
+            <InputText class="form-control" id="name" @bind-Value="Place!.CustomerName" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="email">Email</label>
+            <InputText class="form-control" id="email" @bind-Value="Place!.Email" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="address">Shipping address</label>
+            <InputText class="form-control" id="address" @bind-Value="Place!.ShippingAddress" />
+        </div>
+        <div class="col-12">
+            <ValidationSummary />
+            <button type="submit" class="btn btn-primary">Place order</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [CascadingParameter]
+    public HttpContext? Http { get; set; }
+
+    [SupplyParameterFromQuery(Name = "guitar")]
+    public int? PreselectedGuitar { get; set; }
+
+    [SupplyParameterFromForm(FormName = "place")]
+    public NewOrderForm? Place { get; set; }
+
+    [SupplyParameterFromForm(FormName = "find")]
+    public string? FindEmail { get; set; }
+
+    private StaffMember? _me;
+    private IReadOnlyList<OrderRow>? _rows;
+    private List<Guitar> _inStock = [];
+    private string? _refusal;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _me = StaffSignIn.Current(Http?.User);
+        Place ??= new NewOrderForm { GuitarId = PreselectedGuitar ?? 0 };
+
+        if (_me?.Role == Roles.Sales)
+        {
+            _inStock = await Db.Guitars.AsNoTracking().Where(g => g.InStock > 0).OrderBy(g => g.Make).ToListAsync();
+            if (Place.GuitarId == 0 && _inStock.Count > 0)
+            {
+                Place.GuitarId = _inStock[0].Id;
+            }
+        }
+
+        try
+        {
+            _rows = _me?.Role == Roles.Analyst
+                ? await Desk.ListForAnalyticsAsync(CancellationToken.None)
+                : await Desk.ListAsync(CancellationToken.None);
+        }
+        catch (Exception e) when (Refusal(e) is { } refused)
+        {
+            _refusal = refused.Message;
+        }
+    }
+
+    private async Task FindAsync()
+    {
+        if (string.IsNullOrWhiteSpace(FindEmail))
+        {
+            return;
+        }
+
+        _rows = await Desk.FindByEmailAsync(FindEmail, CancellationToken.None);
+    }
+
+    private async Task PlaceAsync()
+    {
+        try
+        {
+            await Desk.PlaceAsync(new NewOrder(Place!.GuitarId, Place.CustomerName, Place.Email, Place.ShippingAddress), CancellationToken.None);
+            Navigation.NavigateTo("/orders");
+        }
+        catch (InvalidOperationException e)
+        {
+            _error = Refusal(e) is { } refused ? $"Custodian refused: {refused.Message}" : e.Message;
+        }
+    }
+
+    /// <summary>Custodian's two ways of saying no, wherever they sit in the exception chain.</summary>
+    private static Exception? Refusal(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            if (e is PurposeViolationException or ProcessingContextMissingException)
+            {
+                return e;
+            }
+        }
+
+        return null;
+    }
+
+    public sealed class NewOrderForm
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Pick a guitar.")]
+        public int GuitarId { get; set; }
+
+        [Required]
+        public string CustomerName { get; set; } = "";
+
+        [Required, EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        public string ShippingAddress { get; set; } = "";
+    }
+}
