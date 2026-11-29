@@ -1,4 +1,4 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
 <div class="page">
     <div class="sidebar">
@@ -6,8 +6,18 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <div class="top-row px-4 gap-3">
+            @if (StaffSignIn.Current(Http?.User) is { } me)
+            {
+                <span>Signed in as @me.Name (@me.Role)</span>
+                <form method="post" action="/signout">
+                    <button type="submit" class="btn btn-link p-0">Sign out</button>
+                </form>
+            }
+            else
+            {
+                <a href="/signin">Sign in</a>
+            }
         </div>
 
         <article class="content px-4">
@@ -15,3 +25,8 @@
         </article>
     </main>
 </div>
+
+@code {
+    [CascadingParameter]
+    public HttpContext? Http { get; set; }
+}

@@ -1,0 +1,31 @@
+@page "/signin"
+
+<PageTitle>Sign in</PageTitle>
+
+<h1>Who are you today?</h1>
+
+<p>
+    There is no real login here. Pick someone and a cookie carries their id, the shop and their role.
+    Custodian reads those three claims on every request and decides what the request may see.
+</p>
+
+<div class="d-flex gap-2 flex-wrap">
+    @foreach (var member in Staff.All)
+    {
+        <form method="post" action="/signin">
+            <input type="hidden" name="staff" value="@member.Key" />
+            <button type="submit" class="btn btn-outline-primary">@member.Name (@Describe(member.Role))</button>
+        </form>
+    }
+</div>
+
+@code {
+    private static string Describe(string role) => role switch
+    {
+        Roles.Sales => "Sales",
+        Roles.Workshop => "Workshop",
+        Roles.Analyst => "Analyst",
+        Roles.PrivacyOfficer => "Privacy officer",
+        _ => role,
+    };
+}
