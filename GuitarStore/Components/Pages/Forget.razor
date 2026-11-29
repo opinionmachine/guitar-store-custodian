@@ -1,0 +1,109 @@
+@page "/forget"
+@using System.ComponentModel.DataAnnotations
+@using Custodian
+@inject OrderDesk Desk
+
+<PageTitle>Forget a customer</PageTitle>
+
+<h1>Forget a customer</h1>
+
+@if (_me?.Role != Roles.PrivacyOfficer)
+{
+    <p>
+        This is Pat's job. <a href="/signin">Sign in</a> as the privacy officer to answer a customer who asks to be forgotten.
+        @if (_me is not null)
+        {
+            <text>You are @_me.Name, in @_me.Role.</text>
+        }
+    </p>
+}
+else
+{
+    <p>
+        One call does it. Custodian blanks the customer's name, email and address on every order and keeps the rows, because
+        the shop still has to know what it sold. It also destroys the customer's encryption key, so the ciphertext sitting in
+        every backup ever taken can never be read again.
+    </p>
+
+    <EditForm Model="Request" FormName="forget" OnValidSubmit="ForgetAsync" class="row g-3 mb-4">
+        <DataAnnotationsValidator />
+        <div class="col-md-6">
+            <label class="form-label" for="email">Customer email</label>
+            <InputText class="form-control" id="email" @bind-Value="Request!.Email" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="reason">Reason, as it goes in the record</label>
+            <InputText class="form-control" id="reason" @bind-Value="Request!.Reason" />
+        </div>
+        <div class="col-12">
+            <ValidationSummary />
+            <button type="submit" class="btn btn-danger">Forget this customer</button>
+        </div>
+    </EditForm>
+
+    @if (_notFound)
+    {
+        <div class="alert alert-info">No customer with that email address.</div>
+    }
+
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    @if (_receipt is { } receipt)
+    {
+        <div class="alert alert-success">
+            <p class="mb-1">Erased at @receipt.ErasedAt.ToString("u", CultureInfo.InvariantCulture).</p>
+            <ul class="mb-1">
+                @foreach (var (entity, rows) in receipt.RowsByEntity)
+                {
+                    <li>@entity: @rows row(s)</li>
+                }
+            </ul>
+            <p class="mb-0">Tombstone <code>@Convert.ToHexString(receipt.TombstoneHash.Span)</code></p>
+        </div>
+        <p>Now look at the <a href="/orders">orders</a> as Sam, and at what the DBA sees underneath them.</p>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    public HttpContext? Http { get; set; }
+
+    [SupplyParameterFromForm(FormName = "forget")]
+    public ForgetForm? Request { get; set; }
+
+    private StaffMember? _me;
+    private ErasureReceipt? _receipt;
+    private bool _notFound;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _me = StaffSignIn.Current(Http?.User);
+        Request ??= new ForgetForm();
+    }
+
+    private async Task ForgetAsync()
+    {
+        try
+        {
+            _receipt = await Desk.ForgetAsync(Request!.Email, Request.Reason, CancellationToken.None);
+            _notFound = _receipt is null;
+        }
+        catch (Exception e) when (Refusals.Find(e) is { } refused)
+        {
+            _error = $"Custodian refused: {refused.Message}";
+        }
+    }
+
+    public sealed class ForgetForm
+    {
+        [Required, EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        public string Reason { get; set; } = "Customer asked to be forgotten";
+    }
+}

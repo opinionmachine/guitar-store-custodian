@@ -21,7 +21,12 @@ public sealed record NewOrder(int GuitarId, string CustomerName, string Email, s
 /// Everything the shop does with orders. Each method says why it is touching personal data, with <c>processing.Begin</c>,
 /// and then runs ordinary EF Core. Custodian decides per field what the signed-in role gets back.
 /// </summary>
-public sealed class OrderDesk(StoreDb db, ISubjectRegistry subjects, IProcessingContext processing, TimeProvider clock)
+public sealed class OrderDesk(
+    StoreDb db,
+    ISubjectRegistry subjects,
+    ISubjectRightsService rights,
+    IProcessingContext processing,
+    TimeProvider clock)
 {
     public async Task<IReadOnlyList<OrderRow>> ListAsync(CancellationToken cancellationToken)
     {
@@ -83,6 +88,21 @@ public sealed class OrderDesk(StoreDb db, ISubjectRegistry subjects, IProcessing
             await db.SaveChangesAsync(cancellationToken);
             return placed;
         }
+    }
+
+    /// <summary>
+    /// A customer asks to be forgotten. One call: Custodian anonymises their orders (this entity's expiry action) and destroys
+    /// their key, so the ciphertext in every backup ever taken can never be read again. Null when the email is unknown.
+    /// </summary>
+    public async Task<ErasureReceipt?> ForgetAsync(string email, string reason, CancellationToken cancellationToken)
+    {
+        using var subjectRights = processing.Begin(Purposes.SubjectRights);
+        if (await subjects.FindAsync(NormaliseEmail(email), cancellationToken) is not { } subject)
+        {
+            return null;
+        }
+
+        return await rights.EraseAsync(subject, reason, cancellationToken);
     }
 
     /// <summary>The blind index matches exact bytes, so one spelling of an address is used everywhere.</summary>
