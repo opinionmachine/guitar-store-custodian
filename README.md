@@ -14,7 +14,7 @@ Blazor Web App on .NET 11 with EF Core 11 and PostgreSQL 16.
 You need Docker and the .NET 11 SDK.
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 cd GuitarStore
 dotnet run
 ```
@@ -65,7 +65,8 @@ Sign in as Pat, go to `/forget`, type `kim@example.com`. You get a receipt: when
 tombstone hash. Then sign in as Sam again. Kim's order has gone from the grid: an erased person's rows no longer open
 for anyone through Custodian. The superuser view underneath still shows the row, with its guitar and its total and
 `NULL` where the name, email and address were, so the books still add up. The key that encrypted Kim's fields is gone
-too, which is what makes the copies in old backups unreadable.
+too, and a tombstone records the erasure; the rights service has a `ReplayErasuresAsync` for bringing a restored backup
+back in line. If Kim comes back and buys another guitar, the shop registers a new person: the old subject stays erased.
 
 Erasure follows the entity's expiry action. `Order` is declared `OnExpiry = ExpiryAction.Anonymise`, so the row stays
 and the person goes. An entity declared `Delete` would lose the row.
@@ -74,6 +75,8 @@ and the person goes. An entity declared `Delete` would lose the row.
 
 - The library is free for development and evaluation and warns on startup that it has no licence key. Production
   use is a paid licence.
+- The DBA view shows customer names in clear. That is the classification doing what it was told: the name is personal
+  data but not marked `[Encrypted]`, the email and address are.
 - `appsettings.Development.json` holds the connection strings, passwords and all. They are the throwaway credentials
   of the container `docker compose` starts, bound to localhost. Real ones belong in user secrets or environment
   variables.

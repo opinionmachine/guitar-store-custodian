@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
 
-var keyDirectory = configuration["KeyStore:Directory"] ?? throw new InvalidOperationException("Set KeyStore:Directory.");
+var keyDirectory = Path.Combine(
+    builder.Environment.ContentRootPath,
+    configuration["KeyStore:Directory"] ?? throw new InvalidOperationException("Set KeyStore:Directory."));
 string ConnectionString(string name) =>
     configuration.GetConnectionString(name) ?? throw new InvalidOperationException($"Set ConnectionStrings:{name}.");
 

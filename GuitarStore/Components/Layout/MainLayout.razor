@@ -11,6 +11,7 @@
             {
                 <span>Signed in as @me.Name (@me.Role)</span>
                 <form method="post" action="/signout">
+                    <AntiforgeryToken />
                     <button type="submit" class="btn btn-link p-0">Sign out</button>
                 </form>
             }

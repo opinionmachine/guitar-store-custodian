@@ -1,4 +1,3 @@
-using System.Net.Sockets;
 using Custodian;
 using GuitarStore.Model;
 using GuitarStore.Privacy;
@@ -29,8 +28,9 @@ public static class DevelopmentDatabase
             await owner.OpenAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<ICustodianSchemaInstaller>().InstallAsync(owner, cancellationToken);
         }
-        catch (Exception e) when (e is NpgsqlException or SocketException)
+        catch (NpgsqlException e) when (e is not PostgresException)
         {
+            // A server that answered, with a wrong password or a missing role, says so itself. Only "nobody answered" is Docker's fault.
             throw new InvalidOperationException("Could not reach PostgreSQL on localhost:5432. Run `docker compose up -d` first.", e);
         }
     }

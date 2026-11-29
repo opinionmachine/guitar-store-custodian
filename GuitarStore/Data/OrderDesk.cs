@@ -57,6 +57,14 @@ public sealed class OrderDesk(
     {
         var email = NormaliseEmail(order.Email);
 
+        // Check the sale before touching the person: a refused order should leave no trace of who tried to place it.
+        var guitar = await db.Guitars.SingleOrDefaultAsync(g => g.Id == order.GuitarId, cancellationToken)
+            ?? throw new InvalidOperationException("That guitar is not in the catalogue.");
+        if (guitar.InStock == 0)
+        {
+            throw new InvalidOperationException($"The {guitar.Make} {guitar.Model} is out of stock.");
+        }
+
         // Registering the customer gives us their subject id; a customer who ordered before gets the same one back.
         SubjectId subject;
         using (processing.Begin(Purposes.Orders))
@@ -64,15 +72,9 @@ public sealed class OrderDesk(
             subject = await subjects.RegisterAsync(email, cancellationToken);
         }
 
+        // Naming the subject on the scope ties the write to the person it is about.
         using (processing.Begin(Purposes.Orders, subject))
         {
-            var guitar = await db.Guitars.SingleOrDefaultAsync(g => g.Id == order.GuitarId, cancellationToken)
-                ?? throw new InvalidOperationException("That guitar is not in the catalogue.");
-            if (guitar.InStock == 0)
-            {
-                throw new InvalidOperationException($"The {guitar.Make} {guitar.Model} is out of stock.");
-            }
-
             var placed = new Order
             {
                 CustomerSubjectId = subject.Value,
@@ -91,8 +93,9 @@ public sealed class OrderDesk(
     }
 
     /// <summary>
-    /// A customer asks to be forgotten. One call: Custodian anonymises their orders (this entity's expiry action) and destroys
-    /// their key, so the ciphertext in every backup ever taken can never be read again. Null when the email is unknown.
+    /// A customer asks to be forgotten. One call: Custodian anonymises their orders (this entity's expiry action), destroys
+    /// their key and records a tombstone, so a restored backup can be brought back in line with <c>ReplayErasuresAsync</c>.
+    /// Null when the email is unknown.
     /// </summary>
     public async Task<ErasureReceipt?> ForgetAsync(string email, string reason, CancellationToken cancellationToken)
     {

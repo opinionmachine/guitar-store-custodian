@@ -13,6 +13,7 @@
     @foreach (var member in Staff.All)
     {
         <form method="post" action="/signin">
+            <AntiforgeryToken />
             <input type="hidden" name="staff" value="@member.Key" />
             <button type="submit" class="btn btn-outline-primary">@member.Name (@Describe(member.Role))</button>
         </form>

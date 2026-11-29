@@ -22,8 +22,8 @@ else
     <p>
         One call does it. Custodian blanks the customer's name, email and address on every order and keeps the rows, because
         the shop still has to know what it sold. From then on the orders no longer open for anyone through Custodian: there
-        is no person left to process them for. It also destroys the customer's encryption key, so the ciphertext sitting in
-        every backup ever taken can never be read again.
+        is no person left to process them for. It also destroys the customer's encryption key, so nothing left in the
+        database can be read back, and records a tombstone so a restored backup can be brought back in line.
     </p>
 
     <EditForm Model="Request" FormName="forget" OnValidSubmit="ForgetAsync" class="row g-3 mb-4">
@@ -33,8 +33,9 @@ else
             <InputText class="form-control" id="email" @bind-Value="Request!.Email" />
         </div>
         <div class="col-md-6">
-            <label class="form-label" for="reason">Reason, as it goes in the record</label>
+            <label class="form-label" for="reason">Reason</label>
             <InputText class="form-control" id="reason" @bind-Value="Request!.Reason" />
+            <div class="form-text">Kept in the record after the customer is gone, so no names, addresses or anything else personal.</div>
         </div>
         <div class="col-12">
             <ValidationSummary />

@@ -39,13 +39,13 @@ public static class StaffSignIn
 
             await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, PrincipalFor(member));
             return Results.Redirect("/orders");
-        }).DisableAntiforgery();
+        });
 
         app.MapPost("/signout", async (HttpContext http) =>
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/");
-        }).DisableAntiforgery();
+        });
 
         return app;
     }

@@ -127,7 +127,10 @@ else
 
 @if (_raw is not null)
 {
-    <p>What the DBA sees (<code>postgres</code> superuser, which bypasses row-level security):</p>
+    <p>
+        What the DBA sees (<code>postgres</code> superuser, which bypasses row-level security). The name is readable
+        because it is classified but not marked <code>[Encrypted]</code>; the email and the address are.
+    </p>
     <table class="table table-sm font-monospace small">
         <thead>
             <tr>
